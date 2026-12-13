@@ -2,7 +2,7 @@
 
 Tuition management for Sri Lankan tuition teachers and small institutes: student records, attendance, monthly fees, receipts and WhatsApp payment reminders.
 
-> **Status: planning stage.** There is no application code yet. This README describes the plan, not shipped features.
+> **Status: early setup (Prompt 01).** The monorepo skeleton, environment validation, `/api/health` endpoint, client health check, and replica-set test tooling are in place. MVP features are not yet implemented.
 
 ## The problem
 
@@ -27,7 +27,7 @@ Many tuition teachers track fees and attendance in notebooks, Excel sheets and W
 | API | Node.js, Express, Mongoose, Zod validation |
 | Web app | React (Vite), React Router, Bootstrap |
 | Auth | Server-side sessions, argon2, CSRF protection |
-| Tests | Vitest or Jest, Supertest, mongodb-memory-server |
+| Tests | Vitest, Supertest, mongodb-memory-server (replica set) |
 
 ## Design principles
 
@@ -48,17 +48,44 @@ Many tuition teachers track fees and attendance in notebooks, Excel sheets and W
 
 ## Getting started
 
-Setup instructions will be added in Prompt 01. You will need:
+You will need:
 
 - Git
-- Node.js (LTS version)
-- A free MongoDB Atlas account for a development database
+- Node.js (LTS version, tested on Node v22)
+- A free MongoDB Atlas account for a development database (replica set)
+
+### Setup (macOS Terminal)
+
+1. Install workspace dependencies from the repository root:
+
+   ```zsh
+   npm install
+   ```
+
+2. Create `server/.env` from the template and set your MongoDB Atlas connection string in `MONGODB_URI`:
+
+   ```zsh
+   cp server/.env.example server/.env
+   ```
+
+3. Start both the Express API (port `4000`) and Vite client (port `5173`, proxying `/api` to port `4000`):
+
+   ```zsh
+   npm run dev
+   ```
+
+4. Run the test suite (uses an in-memory MongoDB replica set, no Atlas connection required) and linter:
+
+   ```zsh
+   npm test
+   npm run lint
+   ```
 
 Never commit `.env` files or credentials. Use fictional data only.
 
 ## Roadmap
 
-- [ ] 01 Setup (monorepo, health check, test tooling)
+- [x] 01 Setup (monorepo, health check, test tooling)
 - [ ] 02 Institute and authentication
 - [ ] 03 UI shell
 - [ ] 04 Students and CSV import

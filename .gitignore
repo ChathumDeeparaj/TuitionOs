@@ -5,6 +5,8 @@ node_modules/
 dist/
 build/
 coverage/
+.vite/
+.eslintcache
 *.log
 .vscode/
 .DS_Store
