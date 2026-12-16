@@ -2,7 +2,7 @@
 
 Tuition management for Sri Lankan tuition teachers and small institutes: student records, attendance, monthly fees, receipts and WhatsApp payment reminders.
 
-> **Status: early setup (Prompt 01).** The monorepo skeleton, environment validation, `/api/health` endpoint, client health check, and replica-set test tooling are in place. MVP features are not yet implemented.
+> **Status: Prompt 02A complete.** The monorepo skeleton, environment validation, `/api/health`, Mongo-backed sessions, Argon2id password auth, CSRF protection, audit logging, and owner provisioning CLI are in place. Scoped queries and role middleware (Prompt 02B) and UI routes come next.
 
 ## The problem
 
@@ -62,24 +62,40 @@ You will need:
    npm install
    ```
 
-2. Create `server/.env` from the template and set your MongoDB Atlas connection string in `MONGODB_URI`:
+2. Create `server/.env` from the template and set your MongoDB Atlas connection string (`MONGODB_URI`) plus two distinct 32+ character secrets (`SESSION_SECRET` and `CSRF_SECRET`):
 
    ```zsh
    cp server/.env.example server/.env
    ```
 
-3. Start both the Express API (port `4000`) and Vite client (port `5173`, proxying `/api` to port `4000`):
+   `TRUST_PROXY` defaults to `false` for local development; set it to `1` (or your proxy hop count) when running behind a single TLS reverse proxy in production.
+
+3. Provision a fictional institute and owner account in development:
+
+   ```zsh
+   npm run provision --workspace=server
+   ```
+
+   Enter the password at the hidden prompt (minimum 12 characters), or pass `--generate-password` to print a random password once. Passwords are never accepted as CLI arguments, and production runs require `--allow-production`.
+
+4. Start both the Express API (port `4000`) and Vite client (port `5173`, proxying `/api` to port `4000`):
 
    ```zsh
    npm run dev
    ```
 
-4. Run the test suite (uses an in-memory MongoDB replica set, no Atlas connection required) and linter:
+5. Run the test suite (uses an in-memory MongoDB replica set, no Atlas connection required), linter, and client build:
 
    ```zsh
    npm test
    npm run lint
+   npm run build
    ```
+
+### Authentication, CSRF, and rate limiting notes
+
+- **CSRF token rotation:** State-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`), including `POST /api/auth/login` and `POST /api/auth/logout`, require a valid `x-csrf-token` header paired with the CSRF cookie from `GET /api/auth/csrf`. Because the CSRF token is bound to the session state, the client **must fetch a fresh CSRF token from `GET /api/auth/csrf` after both login and logout**.
+- **Rate limiting:** Login rate limiting (keyed by IP and normalized email) uses `express-rate-limit`'s default in-memory store, which resets on server restart and is suited to a single API instance.
 
 Never commit `.env` files or credentials. Use fictional data only.
 

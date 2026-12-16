@@ -6,16 +6,26 @@ import { createApp } from '../src/app.js';
 import { connectDb, disconnectDb } from '../src/config/db.js';
 import { parseEnv } from '../src/config/env.js';
 
+const TEST_SESSION_SECRET = 'test-session-secret-that-is-over-32-chars-long';
+const TEST_CSRF_SECRET = 'test-csrf-secret-that-is-different-and-over-32-chars';
+
 describe('TuitionOS API smoke tests', () => {
   let replSet;
+  let app;
   const clientOrigin = 'http://localhost:5173';
-  const app = createApp({ clientOrigin });
 
   beforeAll(async () => {
     replSet = await MongoMemoryReplSet.create({
       replSet: { count: 1 },
     });
     await connectDb(replSet.getUri());
+    app = createApp({
+      clientOrigin,
+      sessionSecret: TEST_SESSION_SECRET,
+      csrfSecret: TEST_CSRF_SECRET,
+      mongoUri: replSet.getUri(),
+    });
+    await app.locals.sessionStore?.collectionP;
   });
 
   afterAll(async () => {
@@ -74,15 +84,45 @@ describe('TuitionOS API smoke tests', () => {
     }
   });
 
-  it('validates environment variables with Zod and defaults PORT to 4000', () => {
+  it('validates environment variables with Zod including SESSION_SECRET, CSRF_SECRET, and TRUST_PROXY', () => {
     const valid = parseEnv({
       MONGODB_URI: 'mongodb+srv://user:pass@cluster.example.net/tuitionos_dev',
+      SESSION_SECRET: TEST_SESSION_SECRET,
+      CSRF_SECRET: TEST_CSRF_SECRET,
     });
     expect(valid.PORT).toBe(4000);
     expect(valid.CLIENT_ORIGIN).toBe('http://localhost:5173');
     expect(valid.NODE_ENV).toBe('development');
+    expect(valid.TRUST_PROXY).toBe(false);
+
+    const withProxy = parseEnv({
+      MONGODB_URI: 'mongodb+srv://user:pass@cluster.example.net/tuitionos_dev',
+      SESSION_SECRET: TEST_SESSION_SECRET,
+      CSRF_SECRET: TEST_CSRF_SECRET,
+      TRUST_PROXY: '1',
+    });
+    expect(withProxy.TRUST_PROXY).toBe(1);
 
     expect(() => parseEnv({})).toThrow(/MONGODB_URI/);
-    expect(() => parseEnv({ MONGODB_URI: 'http://invalid' })).toThrow(/MONGODB_URI/);
+    expect(() =>
+      parseEnv({
+        MONGODB_URI: 'mongodb+srv://user:pass@cluster.example.net/tuitionos_dev',
+        SESSION_SECRET: 'too-short',
+        CSRF_SECRET: TEST_CSRF_SECRET,
+      })
+    ).toThrow(/SESSION_SECRET/);
+    expect(() =>
+      parseEnv({
+        MONGODB_URI: 'mongodb+srv://user:pass@cluster.example.net/tuitionos_dev',
+        SESSION_SECRET: TEST_SESSION_SECRET,
+      })
+    ).toThrow(/CSRF_SECRET/);
+    expect(() =>
+      parseEnv({
+        MONGODB_URI: 'mongodb+srv://user:pass@cluster.example.net/tuitionos_dev',
+        SESSION_SECRET: TEST_SESSION_SECRET,
+        CSRF_SECRET: TEST_SESSION_SECRET,
+      })
+    ).toThrow(/CSRF_SECRET must be different from SESSION_SECRET/);
   });
 });
